@@ -1,25 +1,44 @@
-# OpenCode Chabokan Configuration
+# Nexus Connector
 
-This repository contains an OpenCode configuration for using Chabokan AI's OpenAI-compatible API with the `openai/gpt-6-luna` model.
+> A high-performance, modular data synchronization engine between diverse stores and applications.
 
-## Requirements
+Nexus Connector provides a foundation for reliable data exchange across e-commerce platforms and third-party applications. Its modular design keeps integrations maintainable as the number and complexity of connected systems grow.
 
-- [OpenCode](https://opencode.ai/)
-- A Chabokan AI API key
+## Core Features
 
-## Setup
+- **Modular architecture** for building and extending store and application integrations.
+- **UUID-based transaction tracking** for identifying and monitoring payload transfers.
+- **Robust error handling** to support dependable synchronization workflows.
+- **Strict typing** to make contracts explicit and reduce integration errors.
 
-1. Make this configuration available to OpenCode as `opencode.json` (for example, by cloning this repository into your project).
-2. Set the `CHABOKAN_AI_API_KEY` environment variable to your API key. Keep the key private and do not commit it to this repository.
-3. Start OpenCode in the directory using this configuration.
+## Architecture Overview
 
-The configuration reads the key from the environment and sends API requests to `https://ai.chabokan.net/v1`.
+Nexus Connector uses a **Service Layer** to encapsulate integration workflows and business operations, keeping orchestration separate from transport and persistence concerns. The **Repository pattern** provides a consistent interface for data access, allowing persistence logic to evolve without coupling it to connector services. Together, these patterns support clear boundaries and scalable integrations.
 
-## Configuration notes
+## Tech Stack
 
-- The default and small model are both `chabokan/openai/gpt-6-luna`.
-- The configured context limit is 128,000 tokens.
-- Sharing is disabled.
-- Tool permissions default to asking for approval; access to external directories is denied.
+- PHP 8.3
+- Laravel 13
+- MariaDB
+- [Spatie Laravel Media Library](https://spatie.be/docs/laravel-medialibrary)
 
-To use another model or change permissions, edit `opencode.json` and consult the [OpenCode configuration documentation](https://opencode.ai/docs/config/).
+## Quick Start
+
+Install the Composer dependencies:
+
+```bash
+composer install
+```
+
+Configure your environment and database connection, then run the migrations. To run the mock transfer command:
+
+```bash
+php artisan migrate
+php artisan test:mock-transfer
+```
+
+The command creates a mock transfer, validates its payload, simulates delivery, and prints the transfer UUID and final status.
+
+## Development Philosophy
+
+Nexus Connector prioritizes **reliability and data integrity**. Integration workflows should validate payloads, preserve traceability through transaction records, and handle failures explicitly so that data remains observable and synchronization behavior remains predictable.
