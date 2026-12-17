@@ -19,5 +19,5 @@ interface ConnectorInterface
     /**
      * @param  array<array-key, mixed>  $data
      */
-    public function dispatch(array $data): bool;
+    public function dispatch(array $data, string $transferUuid): bool;
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Core\Repositories\TransferRepository;
 use App\Core\Services\HttpTestConnector;
+use App\Jobs\ProcessTransferJob;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -22,28 +23,19 @@ class TestHttpTransfer extends Command
         ];
 
         $transferUuid = $connector->receive($payload);
-        $succeeded = false;
+        $isValid = $connector->validate($payload);
 
-        if (! $connector->validate($payload)) {
+        if (! $isValid) {
             $transferRepository->updateStatus($transferUuid, 'failed', 'Payload validation failed.');
 
             $this->error('HTTP transfer payload validation failed.');
         } else {
-            $succeeded = $connector->dispatch($payload);
+            ProcessTransferJob::dispatch($transferUuid)->afterCommit();
         }
-
-        $transferLog = $transferRepository->findById($transferUuid);
-        $status = $transferLog?->getAttribute('status') ?? 'unknown';
 
         $this->info("Transfer UUID: {$transferUuid}");
-        $this->info("Final status: {$status}");
+        $this->info('Status: '.($isValid ? 'queued' : 'failed'));
 
-        if (! $succeeded && $status === 'failed') {
-            $errorMessage = $transferLog?->getAttribute('error_message') ?? 'HTTP dispatch failed.';
-
-            $this->error("HTTP transfer failed: {$errorMessage}");
-        }
-
-        return $succeeded ? self::SUCCESS : self::FAILURE;
+        return $isValid ? self::SUCCESS : self::FAILURE;
     }
 }

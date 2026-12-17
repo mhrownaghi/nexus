@@ -29,7 +29,7 @@ class TestMockTransfer extends Command
             return self::FAILURE;
         }
 
-        if (! $connector->dispatch($payload)) {
+        if (! $connector->dispatch($payload, $transferUuid)) {
             $transferRepository->updateStatus($transferUuid, 'failed', 'Mock dispatch failed.');
 
             $this->error('Mock transfer dispatch failed.');

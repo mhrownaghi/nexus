@@ -24,7 +24,7 @@ abstract class BaseConnector implements ConnectorInterface
     /**
      * @param  array<array-key, mixed>  $data
      */
-    abstract public function dispatch(array $data): bool;
+    abstract public function dispatch(array $data, string $transferUuid): bool;
 
     /**
      * Log a transaction using sanitized metadata; never pass raw payloads or secrets.

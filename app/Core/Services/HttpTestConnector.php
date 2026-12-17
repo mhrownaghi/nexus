@@ -6,14 +6,11 @@ namespace App\Core\Services;
 
 use App\Core\Repositories\TransferRepository;
 use App\Models\TransferLog;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Psr\Log\LoggerInterface;
 
 class HttpTestConnector extends BaseConnector
 {
-    private ?string $transferUuid = null;
-
     public function __construct(
         LoggerInterface $logger,
         private TransferRepository $transferRepository,
@@ -34,15 +31,15 @@ class HttpTestConnector extends BaseConnector
             'status' => 'pending',
         ]);
 
-        $this->transferUuid = (string) $transferLog->getKey();
+        $transferUuid = (string) $transferLog->getKey();
 
         $this->logTransaction('pending', [
-            'transfer_uuid' => $this->transferUuid,
+            'transfer_uuid' => $transferUuid,
             'source_name' => 'http-test',
             'destination_name' => 'jsonplaceholder',
         ]);
 
-        return $this->transferUuid;
+        return $transferUuid;
     }
 
     /**
@@ -56,39 +53,28 @@ class HttpTestConnector extends BaseConnector
     /**
      * @param  array<array-key, mixed>  $data
      */
-    public function dispatch(array $data): bool
+    public function dispatch(array $data, string $transferUuid): bool
     {
-        if ($this->transferUuid === null || ! $this->validate($data)) {
+        if (! $this->validate($data)) {
             return false;
         }
 
-        try {
-            $response = Http::connectTimeout(3)
-                ->timeout(10)
-                ->post('https://jsonplaceholder.typicode.com/posts', $data);
-        } catch (ConnectionException $exception) {
-            $this->transferRepository->updateStatus(
-                $this->transferUuid,
-                'failed',
-                $exception->getMessage(),
-            );
+        $response = Http::connectTimeout(3)
+            ->timeout(10)
+            ->withHeader('Idempotency-Key', $transferUuid)
+            ->post('https://jsonplaceholder.typicode.com/posts', $data);
 
-            $this->logTransaction('failed', [
-                'transfer_uuid' => $this->transferUuid,
-                'destination_name' => 'jsonplaceholder',
-                'error' => 'HTTP connection failed.',
-            ]);
-
-            return false;
+        if ($response->serverError() || in_array($response->status(), [408, 429], true)) {
+            $response->throw();
         }
 
         if (! $response->successful()) {
             $errorMessage = "HTTP request failed with status code {$response->status()}.";
 
-            $this->transferRepository->updateStatus($this->transferUuid, 'failed', $errorMessage);
+            $this->transferRepository->updateStatus($transferUuid, 'failed', $errorMessage);
 
             $this->logTransaction('failed', [
-                'transfer_uuid' => $this->transferUuid,
+                'transfer_uuid' => $transferUuid,
                 'destination_name' => 'jsonplaceholder',
                 'http_status' => $response->status(),
             ]);
@@ -96,11 +82,11 @@ class HttpTestConnector extends BaseConnector
             return false;
         }
 
-        $wasUpdated = $this->transferRepository->updateStatus($this->transferUuid, 'delivered');
+        $wasUpdated = $this->transferRepository->updateStatus($transferUuid, 'delivered');
 
         if ($wasUpdated) {
             $this->logTransaction('delivered', [
-                'transfer_uuid' => $this->transferUuid,
+                'transfer_uuid' => $transferUuid,
                 'destination_name' => 'jsonplaceholder',
                 'http_status' => $response->status(),
             ]);
