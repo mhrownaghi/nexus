@@ -13,6 +13,7 @@ class EditConnectionConfiguration extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ConnectionConfigurationResource::testConnectionAction(),
             DeleteAction::make(),
         ];
     }

@@ -9,6 +9,8 @@ use App\Filament\Resources\ConnectionConfigurations\Schemas\ConnectionConfigurat
 use App\Filament\Resources\ConnectionConfigurations\Tables\ConnectionConfigurationsTable;
 use App\Models\ConnectionConfiguration;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -28,6 +30,29 @@ class ConnectionConfigurationResource extends Resource
     public static function table(Table $table): Table
     {
         return ConnectionConfigurationsTable::configure($table);
+    }
+
+    public static function testConnectionAction(): Action
+    {
+        return Action::make('test_connection')
+            ->label('Test Connection')
+            ->action(function (ConnectionConfiguration $record): void {
+                $isSuccessful = $record->performTest();
+
+                $notification = Notification::make()
+                    ->title($isSuccessful ? 'Connection test succeeded' : 'Connection test failed')
+                    ->body($isSuccessful
+                        ? 'The connection configuration is reachable.'
+                        : 'The connection configuration could not be reached.');
+
+                if ($isSuccessful) {
+                    $notification->success();
+                } else {
+                    $notification->danger();
+                }
+
+                $notification->send();
+            });
     }
 
     public static function getRelations(): array

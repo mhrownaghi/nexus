@@ -12,6 +12,7 @@ use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -162,6 +163,48 @@ class ConnectionConfigurationResourceTest extends TestCase
             ]);
 
         $this->assertDatabaseCount('connection_configurations', 0);
+    }
+
+    public function test_table_test_connection_action_updates_configuration_and_notifies_success(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://shop.example.test' => Http::response(['status' => 'ok'], 200),
+        ]);
+        $tenant = $this->createTenant();
+        $configuration = $this->createConfiguration($tenant);
+        $this->actingAsTenantUser($tenant);
+
+        Livewire::test(ListConnectionConfigurations::class)
+            ->callTableAction('test_connection', $configuration)
+            ->assertNotified('Connection test succeeded');
+
+        $configuration->refresh();
+
+        $this->assertSame('success', $configuration->getAttribute('last_test_status'));
+        $this->assertNotNull($configuration->getAttribute('last_test_at'));
+    }
+
+    public function test_edit_page_test_connection_action_updates_configuration_and_notifies_failure(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://shop.example.test' => Http::failedConnection(),
+        ]);
+        $tenant = $this->createTenant();
+        $configuration = $this->createConfiguration($tenant);
+        $this->actingAsTenantUser($tenant);
+
+        Livewire::test(EditConnectionConfiguration::class, [
+            'record' => $configuration->getKey(),
+        ])
+            ->callAction('test_connection')
+            ->assertNotified('Connection test failed');
+
+        $configuration->refresh();
+
+        $this->assertSame('failed', $configuration->getAttribute('last_test_status'));
+        $this->assertNotNull($configuration->getAttribute('last_test_at'));
     }
 
     private function actingAsTenantUser(Tenant $tenant): void

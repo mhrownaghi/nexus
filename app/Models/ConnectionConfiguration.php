@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\ConnectionTesterService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -33,5 +34,17 @@ class ConnectionConfiguration extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function performTest(): bool
+    {
+        $result = app(ConnectionTesterService::class)->test($this);
+
+        $this->update([
+            'last_test_at' => now(),
+            'last_test_status' => $result['status'],
+        ]);
+
+        return $result['status'] === 'success';
     }
 }

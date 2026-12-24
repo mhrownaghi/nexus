@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ConnectionConfigurations\Tables;
 
+use App\Filament\Resources\ConnectionConfigurations\ConnectionConfigurationResource;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -43,6 +44,7 @@ class ConnectionConfigurationsTable
                 //
             ])
             ->recordActions([
+                ConnectionConfigurationResource::testConnectionAction(),
                 EditAction::make(),
             ])
             ->toolbarActions([

@@ -5,6 +5,7 @@ namespace Tests\Feature\Models;
 use App\Models\ConnectionConfiguration;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ConnectionConfigurationTest extends TestCase
@@ -28,6 +29,48 @@ class ConnectionConfigurationTest extends TestCase
         $this->assertTrue($tenant->connectionConfigurations()->whereKey($configuration)->exists());
         $this->assertFalse($tenant->connectionConfigurations()->whereKey($otherTenantConfiguration)->exists());
         $this->assertCount(1, $tenant->connectionConfigurations()->get());
+    }
+
+    public function test_perform_test_updates_last_test_at_and_status_on_success(): void
+    {
+        $this->travelTo('2026-12-24 10:30:00');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://shop.example.test' => Http::response(['status' => 'ok'], 200),
+        ]);
+        $configuration = $this->createConfiguration($this->createTenant());
+
+        $result = $configuration->performTest();
+
+        $this->assertTrue($result);
+        $configuration->refresh();
+        $this->assertSame('success', $configuration->getAttribute('last_test_status'));
+        $this->assertSame('2026-12-24 10:30:00', $configuration->getAttribute('last_test_at')?->toDateTimeString());
+        $this->assertDatabaseHas('connection_configurations', [
+            'id' => $configuration->getKey(),
+            'last_test_status' => 'success',
+        ]);
+    }
+
+    public function test_perform_test_updates_last_test_at_and_status_on_failure(): void
+    {
+        $this->travelTo('2026-12-24 11:45:00');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://shop.example.test' => Http::response(['message' => 'Unavailable'], 503),
+        ]);
+        $configuration = $this->createConfiguration($this->createTenant());
+
+        $result = $configuration->performTest();
+
+        $this->assertFalse($result);
+        $configuration->refresh();
+        $this->assertSame('failed', $configuration->getAttribute('last_test_status'));
+        $this->assertSame('2026-12-24 11:45:00', $configuration->getAttribute('last_test_at')?->toDateTimeString());
+        $this->assertDatabaseHas('connection_configurations', [
+            'id' => $configuration->getKey(),
+            'last_test_status' => 'failed',
+        ]);
     }
 
     private function createTenant(string $slug = 'acme'): Tenant
