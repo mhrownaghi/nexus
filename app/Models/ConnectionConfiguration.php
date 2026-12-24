@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable(['tenant_id', 'provider_type', 'base_url', 'credentials', 'settings', 'is_active', 'last_test_at', 'last_test_status'])]
 class ConnectionConfiguration extends Model
@@ -24,5 +25,13 @@ class ConnectionConfiguration extends Model
             'is_active' => 'boolean',
             'last_test_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Tenant, $this>
+     */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 }
