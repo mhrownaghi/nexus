@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignUuid('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('provider_type');
             $table->string('base_url');
-            $table->json('credentials');
+            $table->text('credentials');
             $table->json('settings')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamp('last_test_at')->nullable();
